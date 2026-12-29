@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Payment App</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; background: #f4f4f9; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        h2 { color: #333; }
+        input, button { width: 100%; padding: 10px; margin: 5px 0; border-radius: 5px; border: 1px solid #ddd; box-sizing: border-box; }
+        button { background: #007bff; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #0056b3; }
+        .hidden { display: none; }
+        pre { background: #eee; padding: 10px; border-radius: 5px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-section" class="card">
+    <h2>Login</h2>
+    <input type="email" id="email" placeholder="Email" value="john@dev.com">
+    <input type="password" id="password" placeholder="Password" value="SecurePass123!">
+    <button onclick="login()">Login</button>
+</div>
+
+<!-- DASHBOARD SCREEN -->
+<div id="dashboard-section" class="card hidden">
+    <h2>Dashboard</h2>
+    <p><strong>Balance:</strong> $<span id="balance">0.00</span></p>
+    <p><strong>Account:</strong> <span id="account">...</span></p>
+
+    <h3>Fund Wallet</h3>
+    <input type="number" id="amount" placeholder="Amount (e.g. 5000)">
+    <button onclick="fundWallet()">Fund Wallet</button>
+
+    <h3>Transaction History</h3>
+    <button onclick="loadTransactions()" style="background:#28a745;">Refresh History</button>
+    <pre id="tx-list">Loading...</pre>
+
+    <button onclick="logout()" style="background:#dc3545; margin-top:10px;">Logout</button>
+</div>
+
+<script>
+    let token = localStorage.getItem('token');
+
+    async function login() {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+
+        const res = await fetch('/api/v1/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+
+        if (res.ok) {
+            const data = await res.json();
+            token = data.token;
+            localStorage.setItem('token', token);
+            showDashboard();
+        } else {
+            alert('Login failed! Check credentials.');
+        }
+    }
+
+    async function showDashboard() {
+        document.getElementById('login-section').classList.add('hidden');
+        document.getElementById('dashboard-section').classList.remove('hidden');
+
+        const res = await fetch('/api/dashboard', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const data = await res.json();
+        document.getElementById('balance').innerText = data.balance;
+        document.getElementById('account').innerText = data.accountNumber;
+        loadTransactions();
+    }
+
+    async function fundWallet() {
+        const amount = parseFloat(document.getElementById('amount').value);
+        if (!amount) return alert('Enter an amount');
+
+        const res = await fetch('/api/v1/wallet/fund', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            body: JSON.stringify({ amount })
+        });
+
+        if (res.ok) {
+            alert('Funded successfully!');
+            showDashboard(); // Refresh
+        } else {
+            alert('Funding failed');
+        }
+    }
+
+    async function loadTransactions() {
+        const res = await fetch('/api/v1/wallet/transactions', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const data = await res.json();
+        document.getElementById('tx-list').innerText = JSON.stringify(data, null, 2);
+    }
+
+    function logout() {
+        localStorage.removeItem('token');
+        location.reload();
+    }
+
+    // Auto-login if token exists
+    if (token) showDashboard();
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -71,18 +72,19 @@ public CorsConfigurationSource corsConfigurationSource() {
 @Bean
 public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                JwtAuthFilter jwtAuthFilter,
-                                               RateLimiterService rateLimiterService) throws Exception {
+                                               RateLimiterService rateLimiterService,
+                                               ApplicationContext ctx) throws Exception {
     http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                                                   .requestMatchers("/api/v1/auth/**", "/error").permitAll()
+                                                   // ✅ ALLOW PUBLIC ACCESS TO WEB APP, IMAGES, AND AUTH ENDPOINTS
+                                                   .requestMatchers("/", "/index.html", "/uploads/**", "/api/v1/auth/**", "/error").permitAll()
                                                    .anyRequest().authenticated()
             )
             .authenticationProvider(authenticationProvider(
-                    http.getSharedObject(org.springframework.context.ApplicationContext.class)
-                            .getBean(CustomUserDetailsService.class),
+                    ctx.getBean(CustomUserDetailsService.class),
                     passwordEncoder()))
             .addFilterBefore(buildRateLimiter(rateLimiterService), UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

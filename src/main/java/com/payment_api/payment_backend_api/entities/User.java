@@ -39,7 +39,6 @@ private String phoneNumber;
 @Column(nullable = false)
 private String password;
 
-// ✅ NEW FIELDS FOR DASHBOARD
 @Column(unique = true, nullable = false)
 private String accountNumber;
 
@@ -56,7 +55,6 @@ private LocalDateTime createdAt;
 @Column(name = "updated_at")
 private LocalDateTime updatedAt;
 
-// ✅ AUTO-GENERATE ACCOUNT NUMBER ON FIRST SAVE
 @PrePersist
 protected void onCreate() {
     if (this.accountNumber == null) {
@@ -74,8 +72,18 @@ protected void onUpdate() {
     this.updatedAt = LocalDateTime.now();
 }
 
+// ✅ ADDED THIS METHOD TO FIX THE COMPILATION ERROR
+public void fundWallet(BigDecimal amount) {
+    if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+        throw new IllegalArgumentException("Amount must be greater than zero");
+    }
+    if (this.balance == null) {
+        this.balance = BigDecimal.ZERO;
+    }
+    this.balance = this.balance.add(amount);
+}
+
 private String generateUniqueAccountNumber() {
-    // Generates a 10-digit random number starting with '2'
     return "2" + String.format("%09d", new Random().nextInt(1_000_000_000));
 }
 }
